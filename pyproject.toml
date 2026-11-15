@@ -1,0 +1,26 @@
+[project]
+name = "gigbid-student-project"
+version = "0.1.0"
+description = "Student scaffold for the AI-4016 GigBid assignment"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic",
+  "pyyaml",
+  "langgraph",
+  "langchain",
+  "langchain-mcp-adapters",
+  "mcp",
+  "httpx",
+  "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "ruff", "mypy"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"

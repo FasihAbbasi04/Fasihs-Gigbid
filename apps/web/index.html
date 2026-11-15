@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Review job fit, risk, pricing, and evidence-grounded proposal drafts." />
+    <title>GigBid | Freelancer assistant</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #0b1020;
+        color: #e7edf9;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; }
+      main { width: min(1120px, calc(100% - 32px)); margin: 36px auto; }
+      header { margin-bottom: 24px; }
+      h1 { margin: 0; font-size: 2rem; }
+      h2 { margin: 0 0 12px; font-size: 1.1rem; }
+      p, .muted { color: #a9b6d1; line-height: 1.5; }
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, .8fr); gap: 18px; }
+      .panel { padding: 20px; border: 1px solid #2d3f66; border-radius: 14px; background: #121a2b; }
+      label { display: block; margin: 14px 0 6px; font-weight: 650; }
+      textarea {
+        display: block; width: 100%; min-height: 160px; resize: vertical; padding: 12px;
+        border: 1px solid #394d76; border-radius: 9px; background: #0b1020; color: #e7edf9;
+        font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      button {
+        border: 0; border-radius: 9px; padding: 10px 15px; background: #57b4ff; color: #04111a;
+        font: inherit; font-weight: 700; cursor: pointer;
+      }
+      button.secondary { border: 1px solid #394d76; background: transparent; color: #e7edf9; }
+      button:disabled { opacity: .6; cursor: wait; }
+      pre {
+        min-height: 240px; max-height: 65vh; overflow: auto; margin: 0; padding: 14px;
+        border: 1px solid #263653; border-radius: 9px; background: #0b1020;
+        white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+      #status { min-height: 24px; margin: 12px 0 0; }
+      .notice { margin-top: 16px; padding: 12px; border-left: 3px solid #f7c948; background: #201d16; }
+      @media (max-width: 760px) {
+        main { margin: 20px auto; }
+        .layout { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>GigBid</h1>
+        <p>Review a job's fit, risk, and pricing, then create a proposal draft for human review.</p>
+      </header>
+      <div class="layout">
+        <section class="panel" aria-labelledby="input-heading">
+          <h2 id="input-heading">Analysis input</h2>
+          <p class="muted">Edit the JSON fields. This demo uses only the supplied input; it does not send proposals or spend Connects.</p>
+          <label for="job">Job</label>
+          <textarea id="job" spellcheck="false">{
+  "job_id": "sample-job-001",
+  "client_id": "sample-client-001",
+  "title": "Build a customer churn prediction baseline",
+  "description": "Create a reproducible Python baseline using tabular customer data.",
+  "required_skills": ["Python", "scikit-learn", "classification"],
+  "budget": {"min": 250, "max": 450}
+}</textarea>
+          <label for="profile">Freelancer profile</label>
+          <textarea id="profile" spellcheck="false">{
+  "skills": ["Python", "scikit-learn", "classification"]
+}</textarea>
+          <label for="evidence">Portfolio evidence</label>
+          <textarea id="evidence" spellcheck="false">[
+  {
+    "id": "evidence-001",
+    "title": "Customer churn classification baseline",
+    "description": "A reproducible Python classification baseline.",
+    "tags": ["Python", "scikit-learn", "classification"]
+  }
+]</textarea>
+          <div class="actions">
+            <button id="analyze" type="button">Analyze job</button>
+            <button id="draft" class="secondary" type="button">Draft proposal</button>
+          </div>
+          <div class="notice">Drafts are not approved or submitted. Always review facts, evidence, and platform policy yourself.</div>
+        </section>
+        <section class="panel" aria-labelledby="result-heading">
+          <h2 id="result-heading">Result</h2>
+          <pre id="result" aria-live="polite">Choose an action to view the result.</pre>
+          <p id="status" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </main>
+    <script>
+      const buttons = [...document.querySelectorAll("button")];
+      const output = document.querySelector("#result");
+      const status = document.querySelector("#status");
+
+      function readInput(id) {
+        try {
+          return JSON.parse(document.querySelector(`#${id}`).value);
+        } catch (error) {
+          throw new Error(`${id} must contain valid JSON: ${error.message}`);
+        }
+      }
+
+      async function submit(path) {
+        buttons.forEach((button) => { button.disabled = true; });
+        status.textContent = "Working…";
+        try {
+          const payload = {
+            job: readInput("job"),
+            freelancer_profile: readInput("profile"),
+            evidence: readInput("evidence"),
+          };
+          const response = await fetch(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.detail || `Request failed (${response.status})`);
+          }
+          output.textContent = JSON.stringify(result, null, 2);
+          status.textContent = "Complete. Review the result before taking any action.";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          buttons.forEach((button) => { button.disabled = false; });
+        }
+      }
+
+      document.querySelector("#analyze").addEventListener("click", () => submit("/jobs/analyze"));
+      document.querySelector("#draft").addEventListener("click", () => submit("/runs/bid"));
+    </script>
+  </body>
+</html>
