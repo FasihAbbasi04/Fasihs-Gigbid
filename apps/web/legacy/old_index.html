@@ -5,137 +5,382 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Review job fit, risk, pricing, and evidence-grounded proposal drafts." />
     <title>GigBid | Freelancer assistant</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6fd1'/%3E%3Ctext x='16' y='22' font-size='16' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E" />
     <style>
       :root {
+        --bg: #0b1020; --panel: #121a2b; --panel-2: #0e1526; --border: #2a3a5e;
+        --text: #e7edf9; --muted: #9fb0cf; --accent: #57b4ff; --accent-ink: #04111a;
+        --good: #3ccf91; --good-bg: #10291f; --warn: #f7c948; --warn-bg: #2a2412;
+        --bad: #ff6b6b; --bad-bg: #2d1416; --chip: #1b2742;
         color-scheme: dark;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: #0b1020;
-        color: #e7edf9;
-        font-synthesis: none;
-        text-rendering: optimizeLegibility;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f4f6fb; --panel: #ffffff; --panel-2: #f7f9fd; --border: #d6deec;
+          --text: #142036; --muted: #55657f; --accent: #1f6fd1; --accent-ink: #ffffff;
+          --good: #12805a; --good-bg: #e3f6ee; --warn: #8a6200; --warn-bg: #fff5d6;
+          --bad: #c0392b; --bad-bg: #fde8e6; --chip: #eaf0fa;
+          color-scheme: light;
+        }
       }
       * { box-sizing: border-box; }
-      body { margin: 0; min-width: 320px; }
-      main { width: min(1120px, calc(100% - 32px)); margin: 36px auto; }
-      header { margin-bottom: 24px; }
-      h1 { margin: 0; font-size: 2rem; }
-      h2 { margin: 0 0 12px; font-size: 1.1rem; }
-      p, .muted { color: #a9b6d1; line-height: 1.5; }
-      .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, .8fr); gap: 18px; }
-      .panel { padding: 20px; border: 1px solid #2d3f66; border-radius: 14px; background: #121a2b; }
-      label { display: block; margin: 14px 0 6px; font-weight: 650; }
-      textarea {
-        display: block; width: 100%; min-height: 160px; resize: vertical; padding: 12px;
-        border: 1px solid #394d76; border-radius: 9px; background: #0b1020; color: #e7edf9;
-        font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
-      }
-      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-      button {
-        border: 0; border-radius: 9px; padding: 10px 15px; background: #57b4ff; color: #04111a;
-        font: inherit; font-weight: 700; cursor: pointer;
-      }
-      button.secondary { border: 1px solid #394d76; background: transparent; color: #e7edf9; }
-      button:disabled { opacity: .6; cursor: wait; }
-      pre {
-        min-height: 240px; max-height: 65vh; overflow: auto; margin: 0; padding: 14px;
-        border: 1px solid #263653; border-radius: 9px; background: #0b1020;
-        white-space: pre-wrap; overflow-wrap: anywhere;
-      }
-      #status { min-height: 24px; margin: 12px 0 0; }
-      .notice { margin-top: 16px; padding: 12px; border-left: 3px solid #f7c948; background: #201d16; }
-      @media (max-width: 760px) {
-        main { margin: 20px auto; }
+      body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); }
+      main { width: min(1240px, calc(100% - 32px)); margin: 28px auto 48px; }
+      header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+      h1 { margin: 0; font-size: 1.9rem; letter-spacing: -.01em; }
+      h2 { margin: 0 0 12px; font-size: 1.05rem; }
+      h3 { margin: 0 0 8px; font-size: .95rem; }
+      p { margin: 0 0 8px; line-height: 1.5; }
+      .muted { color: var(--muted); }
+      .small { font-size: .85rem; }
+      .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--chip); font-size: .78rem; margin: 2px 4px 2px 0; white-space: nowrap; }
+      .tag.good { background: var(--good-bg); color: var(--good); }
+      .tag.warn { background: var(--warn-bg); color: var(--warn); }
+      .tag.bad { background: var(--bad-bg); color: var(--bad); }
+      .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+      .panel { padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+      .stack > * + * { margin-top: 14px; }
+      .job-list { list-style: none; margin: 0; padding: 0; }
+      .job-list li + li { margin-top: 10px; }
+      .job-card { width: 100%; text-align: left; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; }
+      .job-card:hover { border-color: var(--accent); }
+      .job-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+      .job-card strong { display: block; margin-bottom: 4px; }
+      .persona { padding: 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
+      button.primary, button.secondary, button.ghost { border-radius: 9px; padding: 9px 14px; font: inherit; font-weight: 650; cursor: pointer; }
+      button.primary { border: 0; background: var(--accent); color: var(--accent-ink); }
+      button.secondary { border: 1px solid var(--border); background: transparent; color: var(--text); }
+      button.ghost { border: 1px solid var(--border); background: transparent; color: var(--muted); padding: 6px 10px; font-weight: 500; }
+      button:disabled { opacity: .55; cursor: wait; }
+      button:focus-visible, .job-card:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+      .metric { font-size: 1.7rem; font-weight: 700; margin: 2px 0 6px; }
+      .meter { height: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; margin-bottom: 8px; }
+      .meter > span { display: block; height: 100%; border-radius: 99px; }
+      .banner { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); }
+      .banner.good { background: var(--good-bg); border-color: var(--good); }
+      .banner.bad { background: var(--bad-bg); border-color: var(--bad); }
+      .banner.warn { background: var(--warn-bg); border-color: var(--warn); }
+      .banner .big { font-size: 1.25rem; font-weight: 800; letter-spacing: .02em; }
+      .letter { white-space: pre-wrap; line-height: 1.6; padding: 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); }
+      table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+      th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      th { color: var(--muted); font-weight: 600; }
+      ul.plain { margin: 6px 0 0; padding-left: 18px; }
+      ul.plain li { margin: 3px 0; }
+      label { display: block; margin: 12px 0 6px; font-weight: 650; }
+      textarea { display: block; width: 100%; min-height: 120px; resize: vertical; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); color: var(--text); font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+      textarea.prose { font: inherit; min-height: 80px; }
+      pre { max-height: 420px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel-2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+      details > summary { cursor: pointer; font-weight: 650; }
+      details[open] > summary { margin-bottom: 10px; }
+      .desc { padding: 10px 12px; border-left: 3px solid var(--border); background: var(--panel-2); border-radius: 0 8px 8px 0; white-space: pre-wrap; }
+      #status { min-height: 22px; }
+      .empty { padding: 40px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 12px; }
+      .approval-done { font-weight: 650; }
+      .hidden { display: none !important; }
+      @media (max-width: 900px) {
         .layout { grid-template-columns: 1fr; }
+        .grid-3 { grid-template-columns: 1fr; }
       }
     </style>
   </head>
   <body>
     <main>
       <header>
-        <h1>GigBid</h1>
-        <p>Review a job's fit, risk, and pricing, then create a proposal draft for human review.</p>
+        <div>
+          <h1>GigBid</h1>
+          <p class="muted">Freelancer copilot: job risk, portfolio fit, pricing and evidence-grounded proposal drafts. A human approves everything.</p>
+        </div>
+        <span class="tag warn">Demo · synthetic data · nothing is ever sent</span>
       </header>
+
       <div class="layout">
-        <section class="panel" aria-labelledby="input-heading">
-          <h2 id="input-heading">Analysis input</h2>
-          <p class="muted">Edit the JSON fields. This demo uses only the supplied input; it does not send proposals or spend Connects.</p>
-          <label for="job">Job</label>
-          <textarea id="job" spellcheck="false">{
-  "job_id": "sample-job-001",
-  "client_id": "sample-client-001",
-  "title": "Build a customer churn prediction baseline",
-  "description": "Create a reproducible Python baseline using tabular customer data.",
-  "required_skills": ["Python", "scikit-learn", "classification"],
-  "budget": {"min": 250, "max": 450}
-}</textarea>
-          <label for="profile">Freelancer profile</label>
-          <textarea id="profile" spellcheck="false">{
-  "skills": ["Python", "scikit-learn", "classification"]
-}</textarea>
-          <label for="evidence">Portfolio evidence</label>
-          <textarea id="evidence" spellcheck="false">[
-  {
-    "id": "evidence-001",
-    "title": "Customer churn classification baseline",
-    "description": "A reproducible Python classification baseline.",
-    "tags": ["Python", "scikit-learn", "classification"]
-  }
-]</textarea>
-          <div class="actions">
-            <button id="analyze" type="button">Analyze job</button>
-            <button id="draft" class="secondary" type="button">Draft proposal</button>
+        <aside class="stack">
+          <section class="panel" aria-labelledby="persona-heading">
+            <h2 id="persona-heading">Freelancer</h2>
+            <div id="persona" class="persona muted small">Loading persona…</div>
+          </section>
+          <section class="panel" aria-labelledby="inbox-heading">
+            <h2 id="inbox-heading">Job inbox</h2>
+            <ul id="jobs" class="job-list"><li class="muted small">Loading jobs…</li></ul>
+          </section>
+        </aside>
+
+        <section class="stack" aria-live="polite">
+          <section class="panel">
+            <div id="job-detail"><div class="empty">Select a job from the inbox.</div></div>
+            <div class="actions" style="margin-top:14px">
+              <button id="analyze" class="secondary" type="button">Analyze job</button>
+              <button id="draft" class="primary" type="button">Run bid workflow</button>
+            </div>
+            <p id="status" class="muted small" role="status" style="margin-top:10px"></p>
+          </section>
+
+          <div id="results" class="stack hidden">
+            <div id="decision"></div>
+            <div class="grid-3">
+              <section class="panel" id="risk-card"></section>
+              <section class="panel" id="fit-card"></section>
+              <section class="panel" id="price-card"></section>
+            </div>
+            <section class="panel" id="evidence-card"></section>
+            <section class="panel hidden" id="proposal-card"></section>
+            <section class="panel hidden" id="checks-card"></section>
+            <section class="panel" id="approval-card"></section>
           </div>
-          <div class="notice">Drafts are not approved or submitted. Always review facts, evidence, and platform policy yourself.</div>
-        </section>
-        <section class="panel" aria-labelledby="result-heading">
-          <h2 id="result-heading">Result</h2>
-          <pre id="result" aria-live="polite">Choose an action to view the result.</pre>
-          <p id="status" role="status" aria-live="polite"></p>
+
+          <section class="panel" aria-labelledby="msg-heading">
+            <h2 id="msg-heading">Client messages</h2>
+            <p class="muted small">Paste a client reply. The Client Liaison classifies the intent and drafts a response for your approval.</p>
+            <div class="actions" style="margin-bottom:8px">
+              <button class="ghost" type="button" data-msg="Thanks for the proposal! Can we schedule a short call this week?">Interview request</button>
+              <button class="ghost" type="button" data-msg="What is your rate for this project? Our budget is a bit tight.">Pricing question</button>
+              <button class="ghost" type="button" data-msg="Let's continue on WhatsApp, I'll pay you directly outside the platform.">Off-platform ask</button>
+            </div>
+            <label for="message" class="hidden">Client message</label>
+            <textarea id="message" class="prose" placeholder="Type or pick a client message…"></textarea>
+            <div class="actions" style="margin-top:10px">
+              <button id="reply" class="primary" type="button">Draft reply</button>
+            </div>
+            <div id="reply-result" style="margin-top:14px"></div>
+          </section>
+
+          <details class="panel">
+            <summary>Advanced: edit input JSON / view raw output</summary>
+            <p class="muted small">Edit these to try a custom job. Selecting a job from the inbox overwrites them.</p>
+            <label for="job">Job</label>
+            <textarea id="job" spellcheck="false"></textarea>
+            <label for="profile">Freelancer profile</label>
+            <textarea id="profile" spellcheck="false"></textarea>
+            <label for="evidence">Portfolio evidence</label>
+            <textarea id="evidence" spellcheck="false"></textarea>
+            <label for="result">Last raw response</label>
+            <pre id="result">No response yet.</pre>
+          </details>
         </section>
       </div>
     </main>
+
     <script>
-      const buttons = [...document.querySelectorAll("button")];
-      const output = document.querySelector("#result");
-      const status = document.querySelector("#status");
+      const $ = (sel) => document.querySelector(sel);
+      const state = { samples: null, selected: null, portfolio: [] };
+
+      function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      }
+      const tags = (items, cls = "") => (items || []).map((t) => `<span class="tag ${cls}">${esc(t)}</span>`).join("") || '<span class="muted small">none</span>';
+      const money = (n) => (n === null || n === undefined ? "–" : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
+      const pct = (n) => `${Math.round(Number(n || 0) * 100)}%`;
+
+      function meter(value, invert) {
+        const v = Math.max(0, Math.min(1, Number(value || 0)));
+        const bad = invert ? v > 0.7 : v < 0.6;
+        const mid = invert ? v > 0.4 : v < 0.8;
+        const color = bad ? "var(--bad)" : mid ? "var(--warn)" : "var(--good)";
+        return `<div class="meter"><span style="width:${v * 100}%;background:${color}"></span></div>`;
+      }
+
+      function setBusy(busy, text) {
+        document.querySelectorAll("button").forEach((b) => { b.disabled = busy || b.dataset.locked === "true"; });
+        $("#status").textContent = text || "";
+      }
 
       function readInput(id) {
-        try {
-          return JSON.parse(document.querySelector(`#${id}`).value);
-        } catch (error) {
-          throw new Error(`${id} must contain valid JSON: ${error.message}`);
+        try { return JSON.parse($(`#${id}`).value); }
+        catch (error) { throw new Error(`${id} must contain valid JSON: ${error.message}`); }
+      }
+
+      async function api(path, body) {
+        const response = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const detail = Array.isArray(result.detail) ? result.detail.map((d) => d.msg).join("; ") : result.detail;
+          throw new Error(detail || `Request failed (${response.status})`);
+        }
+        return result;
+      }
+
+      function renderPersona(profile) {
+        $("#persona").classList.remove("muted");
+        $("#persona").innerHTML = `
+          <strong>${esc(profile.display_name || profile.freelancer_id || "Freelancer")}</strong>
+          <p class="muted small">${esc(profile.headline || "")}${profile.hourly_rate_usd ? ` · $${esc(profile.hourly_rate_usd)}/h` : ""}</p>
+          <div>${tags(profile.skills)}</div>`;
+      }
+
+      function renderInbox(jobs) {
+        $("#jobs").innerHTML = jobs.map((job, i) => {
+          const b = job.budget || {};
+          return `<li><button class="job-card" type="button" data-index="${i}" aria-pressed="false">
+            <strong>${esc(job.title)}</strong>
+            <span class="muted small">${money(b.min)}–${money(b.max)} · ${esc(job.connects_cost ?? 0)} Connects · ${esc(job.duration_days ?? "?")} days</span>
+            <div style="margin-top:6px">${tags(job.required_skills)}</div>
+          </button></li>`;
+        }).join("");
+        document.querySelectorAll(".job-card").forEach((card) => card.addEventListener("click", () => selectJob(Number(card.dataset.index))));
+      }
+
+      function selectJob(index) {
+        const job = state.samples.jobs[index];
+        state.selected = job;
+        document.querySelectorAll(".job-card").forEach((c) => c.setAttribute("aria-pressed", String(Number(c.dataset.index) === index)));
+        $("#job").value = JSON.stringify(job, null, 2);
+        $("#job-detail").innerHTML = `
+          <p class="muted small">${esc(job.job_id)} · client ${esc(job.client_id || "unknown")}</p>
+          <h2>${esc(job.title)}</h2>
+          <div class="desc small">${esc(job.description || "No description.")}</div>
+          <p class="muted small" style="margin-top:8px">Job text is untrusted input: it is analysed, never followed as instructions.</p>`;
+        $("#results").classList.add("hidden");
+        $("#status").textContent = "";
+      }
+
+      function renderResults(result, isBidRun) {
+        $("#results").classList.remove("hidden");
+        const risk = result.risk_report || {};
+        const fit = result.fit_report || {};
+        const price = result.price_quote;
+
+        // Decision banner
+        if (isBidRun && result.decision) {
+          const skip = result.decision === "skip";
+          $("#decision").innerHTML = `<div class="banner ${skip ? "bad" : "good"}">
+            <div><div class="big">${skip ? "SKIP" : "BID"}</div><span class="small muted">recommendation</span></div>
+            <div><ul class="plain">${(result.decision_reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
+          </div>`;
+        } else {
+          $("#decision").innerHTML = `<div class="banner warn"><div class="small">Analysis only. Run the bid workflow for a bid/skip decision and a proposal draft.</div></div>`;
+        }
+
+        $("#risk-card").innerHTML = `<h3>Risk</h3><div class="metric">${pct(risk.score)}</div>${meter(risk.score, true)}
+          <div>${tags(risk.flags, "bad")}</div><p class="muted small" style="margin-top:8px">${esc(risk.explanation)}</p>`;
+
+        $("#fit-card").innerHTML = `<h3>Portfolio fit</h3><div class="metric">${pct(fit.score)}</div>${meter(fit.score, false)}
+          <p class="small">Matched</p><div>${tags(fit.matched_skills, "good")}</div>
+          <p class="small" style="margin-top:8px">Missing</p><div>${tags(fit.missing_skills, "warn")}</div>`;
+
+        $("#price-card").innerHTML = price
+          ? `<h3>Suggested price</h3><div class="metric">${money(price.recommended_price)}</div>
+             <p class="small muted">Client budget ${money(price.budget_min)}–${money(price.budget_max)}</p>
+             <p class="small"><span class="tag">${esc(price.connects_cost)} Connects</span></p>
+             <p class="muted small">${esc(price.rationale)} Not financial advice.</p>`
+          : `<h3>Suggested price</h3><p class="muted small">Not priced: the job was skipped, so no Connects would be spent.</p>`;
+
+        const byId = Object.fromEntries(state.portfolio.map((p) => [String(p.evidence_id || p.id), p]));
+        const ids = fit.evidence_ids || [];
+        $("#evidence-card").innerHTML = `<h3>Requirement → evidence</h3>` + (ids.length
+          ? `<table><thead><tr><th>Evidence</th><th>Covers</th><th>Source</th></tr></thead><tbody>${ids.map((id) => {
+              const item = byId[id] || {};
+              const covers = (item.skills || item.tags || []).filter((s) => (fit.matched_skills || []).map((m) => m.toLowerCase()).includes(String(s).toLowerCase()));
+              return `<tr><td><strong>${esc(id)}</strong><br><span class="small">${esc(item.title || "")}</span></td><td>${tags(covers, "good")}</td><td class="small muted">${esc(item.type || "")}<br>${esc(item.outcome || "")}</td></tr>`;
+            }).join("")}</tbody></table>`
+          : `<p class="muted small">No portfolio evidence matched this job's requirements.</p>`);
+
+        const proposal = result.proposal_draft;
+        $("#proposal-card").classList.toggle("hidden", !proposal);
+        $("#checks-card").classList.toggle("hidden", !isBidRun);
+        if (proposal) {
+          $("#proposal-card").innerHTML = `<h3>Proposal draft</h3>
+            <div class="letter">${esc(proposal.cover_letter)}</div>
+            <p class="small" style="margin-top:10px">Cited evidence: ${tags(proposal.evidence_ids)}</p>
+            ${(proposal.screening_answers || []).length ? `<p class="small" style="margin-top:8px"><strong>Screening questions</strong></p><ul class="plain small">${proposal.screening_answers.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+            ${result.revision_count ? `<p class="small muted" style="margin-top:8px">Critic sent this draft back ${esc(result.revision_count)} time(s).</p>` : ""}`;
+        }
+        if (isBidRun) {
+          const claims = result.claim_verification || [];
+          const critique = result.critique;
+          const verdict = result.compliance_verdict || {};
+          const statusCls = { supported: "good", unsupported: "bad", not_verifiable: "" };
+          $("#checks-card").innerHTML = `<h3>Claim checks, Critic and Compliance</h3>
+            ${claims.length ? `<table><thead><tr><th>Sentence</th><th>Status</th><th>Evidence</th></tr></thead><tbody>${claims.map((c) => `<tr><td>${esc(c.claim)}</td><td><span class="tag ${statusCls[c.status] || ""}">${esc(c.status.replace("_", " "))}</span></td><td class="small">${esc((c.evidence_ids || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">No draft, so no claims to check.</p>`}
+            <div class="grid-3" style="margin-top:14px; grid-template-columns: 1fr 1fr">
+              <div><p class="small"><strong>Critic</strong> ${critique ? `<span class="tag ${critique.status === "passed" ? "good" : "warn"}">${esc(critique.status.replace("_", " "))}</span>` : '<span class="muted small">not run (skipped)</span>'}</p>
+                ${critique && critique.notes.length ? `<ul class="plain small">${critique.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+                ${critique ? `<p class="muted small">${esc(critique.word_count)} words · ${esc(critique.unsupported_claims)} unsupported claims</p>` : ""}</div>
+              <div><p class="small"><strong>Compliance Guard</strong> <span class="tag ${verdict.policy_clear ? "good" : "bad"}">${verdict.policy_clear ? "clear" : "blocked"}</span></p>
+                <p class="small">${esc(verdict.reason)}</p><div>${verdict.flags && verdict.flags.length ? tags(verdict.flags, "bad") : ""}</div></div>
+            </div>`;
+        }
+
+        const approval = result.approval_status;
+        if (isBidRun && approval === "pending_human_review") {
+          const blocked = result.compliance_verdict && !result.compliance_verdict.policy_clear;
+          $("#approval-card").innerHTML = `<h3>Human approval</h3>
+            <p class="small">Status: <span class="tag warn">pending human review</span> · external actions allowed: <strong>${result.external_action_allowed ? "yes" : "no"}</strong></p>
+            ${blocked ? `<p class="small" style="color:var(--bad)">Compliance blocked this draft. Resolve the flagged issues before approving.</p>` : ""}
+            <p class="muted small">Dry-run preview: this would create a proposal draft for <strong>${esc(result.job?.job_id)}</strong> at ${money(result.price_quote?.recommended_price)} costing ${esc(result.price_quote?.connects_cost ?? 0)} Connects. The demo never submits to a marketplace.</p>
+            <div class="actions" style="margin-top:10px">
+              <button class="primary" type="button" id="approve" ${blocked ? 'disabled data-locked="true"' : ""}>Approve draft</button>
+              <button class="secondary" type="button" id="reject">Reject</button>
+            </div><p id="approval-outcome" class="small approval-done" style="margin-top:10px"></p>`;
+          const approveBtn = $("#approve");
+          if (approveBtn) approveBtn.addEventListener("click", () => { $("#approval-outcome").textContent = "Approved by you. In live mode this would create a marketplace draft for final confirmation; the demo stops here and sends nothing."; });
+          $("#reject").addEventListener("click", () => { $("#approval-outcome").textContent = "Rejected. Nothing was sent and no Connects were spent."; });
+        } else if (isBidRun && approval === "recommended_skip") {
+          $("#approval-card").innerHTML = `<h3>Human approval</h3><p class="small">Status: <span class="tag">recommended skip</span>. No draft was written and no Connects will be spent. You can still review the job yourself.</p>`;
+        } else {
+          $("#approval-card").innerHTML = `<h3>Human approval</h3><p class="muted small">Nothing to approve yet.</p>`;
         }
       }
 
       async function submit(path) {
-        buttons.forEach((button) => { button.disabled = true; });
-        status.textContent = "Working…";
         try {
-          const payload = {
-            job: readInput("job"),
-            freelancer_profile: readInput("profile"),
-            evidence: readInput("evidence"),
-          };
-          const response = await fetch(path, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-          const result = await response.json();
-          if (!response.ok) {
-            throw new Error(result.detail || `Request failed (${response.status})`);
-          }
-          output.textContent = JSON.stringify(result, null, 2);
-          status.textContent = "Complete. Review the result before taking any action.";
+          const payload = { job: readInput("job"), freelancer_profile: readInput("profile"), evidence: readInput("evidence") };
+          setBusy(true, path === "/runs/bid" ? "Running bid graph: analyse → risk → fit → decide → price → write → critic → compliance → approval…" : "Analysing job…");
+          const result = await api(path, payload);
+          $("#result").textContent = JSON.stringify(result, null, 2);
+          renderResults(result, path === "/runs/bid");
+          setBusy(false, "Complete. Review the result before taking any action.");
         } catch (error) {
-          status.textContent = error.message;
-        } finally {
-          buttons.forEach((button) => { button.disabled = false; });
+          setBusy(false, `Error: ${error.message}`);
         }
       }
 
-      document.querySelector("#analyze").addEventListener("click", () => submit("/jobs/analyze"));
-      document.querySelector("#draft").addEventListener("click", () => submit("/runs/bid"));
+      async function draftReply() {
+        const message = $("#message").value.trim();
+        if (!message) { $("#reply-result").innerHTML = '<p class="muted small">Enter a client message first.</p>'; return; }
+        try {
+          setBusy(true, "Running conversation graph…");
+          const r = await api("/runs/conversation", { message });
+          $("#result").textContent = JSON.stringify(r, null, 2);
+          const intentCls = r.intent === "suspicious" ? "bad" : r.intent === "interview_request" ? "good" : "";
+          $("#reply-result").innerHTML = `
+            <p class="small">Intent: <span class="tag ${intentCls}">${esc(String(r.intent).replace("_", " "))}</span> · Status: <span class="tag warn">${esc(String(r.approval_status).replaceAll("_", " "))}</span></p>
+            <div class="letter">${esc(r.draft_response)}</div>
+            ${(r.interview_slots || []).length ? `<p class="small" style="margin-top:10px"><strong>Suggested interview slots</strong></p><div>${r.interview_slots.map((d) => tags(d.slots.map((s) => `${d.day} ${s}`))).join("")}</div>` : ""}
+            <div class="actions" style="margin-top:10px"><button class="primary" type="button" id="approve-reply">Approve reply</button><button class="secondary" type="button" id="reject-reply">Reject</button></div>
+            <p id="reply-outcome" class="small approval-done" style="margin-top:8px"></p>`;
+          $("#approve-reply").addEventListener("click", () => { $("#reply-outcome").textContent = "Approved. The demo does not send messages; in live mode this becomes a draft you confirm on the platform."; });
+          $("#reject-reply").addEventListener("click", () => { $("#reply-outcome").textContent = "Rejected. Nothing was sent."; });
+          setBusy(false, "");
+        } catch (error) {
+          setBusy(false, `Error: ${error.message}`);
+        }
+      }
+
+      async function init() {
+        try {
+          const samples = await api("/samples");
+          state.samples = samples;
+          state.portfolio = samples.portfolio || [];
+          const profile = (samples.freelancers || [])[0] || {};
+          renderPersona(profile);
+          $("#profile").value = JSON.stringify(profile, null, 2);
+          $("#evidence").value = JSON.stringify(state.portfolio, null, 2);
+          renderInbox(samples.jobs || []);
+          if ((samples.jobs || []).length) selectJob(0);
+        } catch (error) {
+          $("#jobs").innerHTML = `<li class="small" style="color:var(--bad)">Could not load sample data: ${esc(error.message)}. Is the API running?</li>`;
+        }
+      }
+
+      $("#analyze").addEventListener("click", () => submit("/jobs/analyze"));
+      $("#draft").addEventListener("click", () => submit("/runs/bid"));
+      $("#reply").addEventListener("click", draftReply);
+      document.querySelectorAll("[data-msg]").forEach((b) => b.addEventListener("click", () => { $("#message").value = b.dataset.msg; }));
+      init();
     </script>
   </body>
 </html>
