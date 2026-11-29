@@ -1,21 +1,21 @@
-# Student Implementation Checklist
+# Implementation checklist
 
-- [ ] Read the assignment and the supplied GigSim documentation.
-- [ ] Implement the marketplace port and GigSim adapter.
-- [ ] Implement Portfolio MCP tools, resources and prompts.
-- [ ] Implement Marketplace MCP read/write tools with schemas and idempotency.
-- [ ] Implement Workspace MCP tools or documented local mock.
-- [ ] Ingest CVs, case studies, READMEs, code, reviews and past proposals.
-- [ ] Implement V0 dense retrieval and at least four additional required variants.
-- [ ] Implement claim splitting and evidence verification.
-- [ ] Implement the bid graph with parallel analysis branches.
-- [ ] Implement the conversation graph.
-- [ ] Add bounded Critic loop and Compliance Guard.
-- [ ] Add LangGraph interrupts for all external actions and Connects spend.
-- [ ] Add durable checkpointing and crash/resume test.
-- [ ] Build all required UI screens and approval interactions.
-- [ ] Add worker scheduling, tracing, budgets and guardrails.
-- [ ] Add unit, integration, contract and Playwright tests.
-- [ ] Run evaluations and commit reproducible results.
+- [ ] Read the assignment and the supplied GigSim documentation (GigSim not in this repo).
+- [x] Marketplace port with GigSim adapter (local simulator) and Upwork live adapter (untested live).
+- [x] Portfolio MCP tools, resources and prompts (MCP SDK).
+- [x] Marketplace MCP read/write tools with schemas, annotations, idempotency, dry run, bearer auth, audit log.
+- [x] Workspace MCP tools (documented local mock).
+- [ ] Ingest CVs, case studies, READMEs, code via GitHub MCP, reviews, past proposals (UI upload only).
+- [x] V0 and five more variants (V1, V2, V3, V4, V8); V0/V3 use lexical stand-ins for models.
+- [x] Claim splitting and evidence verification with removal of unsupported claims.
+- [x] Bid graph with parallel analysis branches.
+- [x] Conversation graph.
+- [x] Bounded Critic loop and Compliance Guard.
+- [x] LangGraph interrupts for proposals, messages and Connects spend.
+- [x] Durable checkpointing (SQLite; Postgres optional) and crash/resume demonstration.
+- [x] Required UI screens and approval interactions (React + TS, generated API client).
+- [x] Worker scheduling (local loop; no Celery/Redis), budgets and guardrails. [ ] Tracing (LangSmith/Langfuse).
+- [x] Unit, integration, contract and Playwright tests.
+- [x] Evaluations with committed results (self-made dev set). [ ] LLM judge + calibration, GigSim outcomes.
 - [ ] Deploy and verify reviewer access.
-- [ ] Complete report, demo, technical write-up and AI usage disclosure.
+- [ ] Report, demo video, technical write-up, signature extension.

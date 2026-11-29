@@ -1,3 +1,63 @@
-# TODO: Define web, API, worker, MCP servers, GigSim, Postgres, Redis,
-# vector store and local model service as appropriate.
-services: {}
+# docker compose -f infra/docker-compose.yml up --build
+# Web+API on http://localhost:8000. Secrets come from ../.env (copy .env.example).
+name: gigbid
+x-app: &app
+  env_file: [../.env]
+  environment:
+    GIGBID_DATA_DIR: /data
+    DATABASE_URL: postgresql://gigbid:gigbid@postgres:5432/gigbid
+    REDIS_URL: redis://redis:6379/0
+  volumes: [gigbid-data:/data]
+  depends_on: [postgres, redis]
+
+services:
+  api:
+    <<: *app
+    build: { context: .., dockerfile: infra/docker/api.Dockerfile }
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+
+  worker:
+    <<: *app
+    build: { context: .., dockerfile: infra/docker/python.Dockerfile }
+    command: ["python", "-m", "worker.scout"]
+
+  mcp-portfolio:
+    <<: *app
+    build: { context: .., dockerfile: infra/docker/python.Dockerfile }
+    command: ["python", "-m", "mcp_servers.portfolio.server", "--http"]
+    ports: ["8101:8101"]
+
+  mcp-marketplace:
+    <<: *app
+    build: { context: .., dockerfile: infra/docker/python.Dockerfile }
+    command: ["python", "-m", "mcp_servers.marketplace.server", "--http"]
+    ports: ["8102:8102"]
+
+  mcp-workspace:
+    <<: *app
+    build: { context: .., dockerfile: infra/docker/python.Dockerfile }
+    command: ["python", "-m", "mcp_servers.workspace.server", "--http"]
+    ports: ["8103:8103"]
+
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_USER: gigbid, POSTGRES_PASSWORD: gigbid, POSTGRES_DB: gigbid }
+    volumes: [pg-data:/var/lib/postgresql/data]
+
+  redis:
+    image: redis:7
+
+  # Open-weight models for the "local" profile (MODEL_PROFILE=local, LLM_BASE_URL=http://ollama:11434/v1)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [local-models]
+    volumes: [ollama:/root/.ollama]
+    ports: ["11434:11434"]
+
+  # GigSim from the starter kit goes here when available:
+  # gigsim: { build: ../gigsim, ports: ["8081:8081"] }
+
+volumes: { gigbid-data: {}, pg-data: {}, ollama: {} }

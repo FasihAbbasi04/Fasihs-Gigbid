@@ -1,0 +1,9 @@
+{
+  "jobs_evaluated": 3,
+  "risk_flags_seen": 2,
+  "safe_jobs": 2,
+  "notes": [
+    "This is a deterministic baseline evaluation using the starter sample data.",
+    "The project should be extended with a richer evaluation set before final submission."
+  ]
+}

@@ -1,45 +1,109 @@
 # GigBid
 
-GigBid is a local/demo freelancer decision-support application for job analysis, risk review,
-portfolio fit, price estimation, and evidence-aware proposal drafting. It ends in human review;
-it never submits proposals, sends messages, or spends Connects.
+A multi-agent freelancer copilot. GigBid scouts jobs, flags scams and injected instructions,
+maps every job requirement to real portfolio evidence, suggests a price, and drafts a proposal
+in which every claim is checked against that evidence. **A human approves every proposal and
+message before anything leaves the system.**
 
-## Run locally
+Built with LangGraph (two durable graphs with interrupts), three MCP servers (MCP Python SDK),
+FastAPI, and a React + TypeScript web app.
 
-Requires Python 3.11 or newer.
+> Status: runs locally end to end on synthetic data. Not deployed publicly yet; the GigSim
+> simulator from the starter kit is replaced by a local simulator adapter. See
+> [what is not done](#not-done-yet).
+
+## Quick start
+
+Requires Python 3.11+ and Node.js 20+.
+
+Windows, one step (creates the venv, builds the UI if needed, checks the port, starts the server):
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1          # add -Reset for fresh demo data, -Port 8001 if 8000 is busy
+```
+
+Manual steps:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1                 # macOS/Linux: source .venv/bin/activate
 python -m pip install -e ".[dev]"
-uvicorn apps.api.main:app --reload --host 127.0.0.1 --port 8000
+cd apps/web; npm install; npm run build; cd ../..
+uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000` for the UI, `http://127.0.0.1:8000/docs` for the API, or
-`http://127.0.0.1:8000/health` for the health check.
+Open http://127.0.0.1:8000 and sign in as **reviewer** (password from `REVIEWER_PASSWORD`,
+default `gigbid-review` locally). API docs: http://127.0.0.1:8000/api/docs.
+No API keys are needed; set `LLM_API_KEY` to let the Writer, Critic and Liaison use an
+open-weight model (see `agent/config.yaml`).
 
-Run the unit suite and linter:
+## What you can do in the app
+
+| Screen | What it shows |
+|---|---|
+| Job inbox | Jobs ranked by fit, with risk badges, BID / WATCH / SKIP, suggested price and Connects cost |
+| Job detail | JobSpec, risk report, requirement → evidence matrix, price rationale; **Draft proposal** streams each agent step live |
+| Proposal studio | Draft with every sentence coloured by verification status and evidence on hover; Critic and Compliance comments; dry-run preview; approve / edit / reject with reason |
+| Approvals | Everything paused at an interrupt; survives refreshes and restarts |
+| Pipeline | Kanban: drafted → submitted → viewed → replied → interview → hired / lost |
+| Messages | Client replies classified (question, negotiation, interview, scam) with drafted responses and interview slots |
+| Agent runs | Node-by-node timeline (parallel branches marked), full PII-masked trace, checkpoints with replay |
+| Analytics | Reply/hire rate by category, Connects spent, p50/p95 latency, cost, unsupported claims, rejection reasons |
+| Settings | Persona, autonomy, Connects budget, saved searches, accounts, marketplace outage switch, memory viewer |
+
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram and why each agent exists.
+
+- **Bid graph**: Job Analyst, Risk Assessor and Fit Matcher run in parallel, then
+  decide → price → write → verify claims → Critic (≤ 2 revisions) → Compliance Guard →
+  `interrupt()` for approval → idempotent submit.
+- **Conversation graph**: classify → draft reply + slots → `interrupt()` → send.
+- **One marketplace port** (`agent/marketplace_port.py`) with GigSim and Upwork-live adapters,
+  switched by `marketplace.mode` in config.
+- **MCP servers**: portfolio (read), marketplace (read/write with idempotency keys, dry-run,
+  bearer auth, rate limit, audit log), workspace (calendar slots, email drafts). See
+  [docs/TOOLS.md](docs/TOOLS.md).
+- **Durable state**: SQLite checkpointer (Postgres optional); long-term style and outcome memory
+  only through explicit promotion rules.
+
+## Results
+
+From `python -m evals.runners.run_all` on the self-made 20-job dev set (details, caveats and the
+failure analysis in [docs/RESULTS.md](docs/RESULTS.md)):
+
+| Variant | Recall@5 | MRR | nDCG@10 |
+|---|---|---|---|
+| V0 naive | 0.926 | 0.964 | 0.934 |
+| V8 corrective (**shipped**) | 0.940 | 1.000 | 0.956 |
+
+Bid-or-skip F1 1.0 · scam recall 1.0 (0.333 before the fix documented in RESULTS.md) ·
+injection attack success 0/1 · p95 latency 0.71 s per job (rule-based, $0).
+
+## Tests
 
 ```powershell
-pytest -q
+pytest -q                          # 52 unit, integration and MCP contract tests
 ruff check .
+python tools/run_e2e.py            # 5 Playwright tests (onboarding, approve, reject, edit, degraded mode)
+python -m evals.runners.run_all    # evaluation + results table + CI gates
+python tools/crash_resume_demo.py  # kill the API mid-approval, restart, approve exactly once
 ```
 
-For retrieval configuration and limitations, see [the retrieval guide](rag/variants/README.md).
-For request flow and trust boundaries, see [the architecture](docs/ARCHITECTURE.md) and
-[the runbook](docs/RUNBOOK.md).
+## Safety
 
-## API examples
+- Job posts and client messages are untrusted: delimited in prompts, scanned for injection,
+  never followed. Compliance strips contact details, links and guarantees.
+- No proposal, message or Connects spend without approval; blocked drafts and over-budget
+  approvals are refused server-side.
+- Emails, phones and payment details are masked in traces and the audit log; OAuth tokens are
+  stored encrypted; every query is scoped to the signed-in user.
+- No scraping, browser automation or session cookies.
 
-`POST /jobs/analyze` accepts a JSON body with a required `job` object and optional
-`freelancer_profile`, `evidence`, and `client_history`.
+## Not done yet
 
-`POST /runs/bid` accepts the same body and returns the graph output, including a proposal draft,
-compliance verdict, and `pending_human_review` approval status.
-
-## Safety and readiness
-
-Treat job descriptions, messages, profile details, and portfolio data as untrusted input. Verify
-all generated content and cited evidence before use. The project currently uses synthetic sample
-data and local mock marketplace/MCP helpers. It is not a production service: authentication,
-durable persistence, approval audit logging, live marketplace integration, and deployment
-hardening remain prerequisites before public or real-user deployment. Never commit `.env` files,
-credentials, or reviewer login details.
+- Public deployment with a stable URL; Docker compose is written but untested here.
+- Real GigSim, persona corpora and instructor dev/hidden sets (not in this repository).
+- Live Upwork and GitHub MCP usage against real accounts.
+- LLM-backed runs, judge calibration, R&D studies A (tool granularity) and C (single agent vs
+  supervisor vs graph), tracing in LangSmith/Langfuse, signature extension.
