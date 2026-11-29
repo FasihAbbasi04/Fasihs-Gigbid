@@ -1,28 +1,49 @@
+"""Client Liaison: classify client replies and draft responses for human approval."""
+
 from __future__ import annotations
 
+import re
 from typing import Any
+
+_SCAM = re.compile(
+    r"whatsapp|telegram|discord|signal app|skype me|outside (?:the |this )?platform|off[- ]platform"
+    r"|pay (?:you )?directly|for free|unpaid|free (?:sample|trial|test)|gift card|crypto"
+    r"|send (?:me )?your (?:email|phone|number)",
+    re.IGNORECASE,
+)
+_INTERVIEW = re.compile(r"interview|schedule|a call|quick call|meet|available|availability|slot",
+                        re.IGNORECASE)
+_NEGOTIATION = re.compile(r"budget|price|rate|cost|discount|lower|cheaper|quote|fee", re.IGNORECASE)
 
 
 def classify_client_message(message: str) -> str:
-    lowered = (message or "").lower()
-    if any(term in lowered for term in ["free", "whatsapp", "telegram", "external", "discord"]):
+    text = message or ""
+    if _SCAM.search(text):
         return "suspicious"
-    if any(term in lowered for term in ["interview", "schedule", "call", "available"]):
+    if _INTERVIEW.search(text):
         return "interview_request"
-    if any(term in lowered for term in ["budget", "price", "rate", "cost"]):
-        return "pricing"
+    if _NEGOTIATION.search(text):
+        return "negotiation"
+    if "?" in text:
+        return "question"
     return "general_reply"
 
 
 def draft_client_response(message: str, *, intent: str | None = None) -> str:
     intent = intent or classify_client_message(message)
     if intent == "suspicious":
-        return "I can only discuss project details on the official platform and will not move communication off-platform."
+        return ("Thanks for reaching out. I keep all communication and payments on the platform, "
+                "so I'm happy to continue the discussion here.")
     if intent == "interview_request":
-        return "I am available for a short screening conversation. Please share 2-3 time slots and I will confirm my availability."
-    if intent == "pricing":
-        return "Thank you for the question. I can propose a scoped rate after confirming project scope, milestones, and validation steps."
-    return "Thank you for the message. I will review the requirements and respond with a concise proposal aligned to the agreed scope."
+        return ("Thanks, I'd be glad to talk. I've suggested a few time slots below; please pick "
+                "whichever suits you and I'll confirm.")
+    if intent == "negotiation":
+        return ("Thanks for the question. I can propose a scoped rate once we confirm scope, "
+                "milestones and acceptance criteria; if budget is tight we could phase the work.")
+    if intent == "question":
+        return ("Good question. Let me confirm the details on my side and reply with a specific "
+                "answer shortly.")
+    return "Thank you for the message. I'll review it and get back to you shortly."
 
 
 def client_liaison_node(state: dict[str, Any]) -> dict[str, Any]:
@@ -30,5 +51,5 @@ def client_liaison_node(state: dict[str, Any]) -> dict[str, Any]:
     intent = classify_client_message(message)
     state["intent"] = intent
     state["draft_response"] = draft_client_response(message, intent=intent)
-    state["approval_status"] = "pending_human_review" if intent != "general_reply" else "draft_ready"
+    state["approval_status"] = "pending_human_review"
     return state

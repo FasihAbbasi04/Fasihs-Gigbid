@@ -14,10 +14,19 @@ dependencies = [
   "mcp",
   "httpx",
   "python-dotenv",
+  "langgraph-checkpoint-sqlite",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-asyncio", "ruff", "mypy"]
+postgres = ["langgraph-checkpoint-postgres", "psycopg[binary]"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["agent*", "apps*", "rag*", "mcp_servers*", "evals*", "worker*"]
 
 [tool.ruff]
 line-length = 100

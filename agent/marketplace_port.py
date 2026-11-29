@@ -1,63 +1,70 @@
-import json
-from pathlib import Path
+"""The single marketplace interface (R1).
+
+Agents and the API only ever see `MarketplacePort`. Two adapters implement it:
+- GigSimMarketplaceAdapter (mcp_servers/marketplace/adapters/gigsim.py): local simulator.
+- UpworkLiveAdapter (mcp_servers/marketplace/adapters/upwork_live.py): official Upwork MCP server.
+`get_marketplace()` picks one from `marketplace.mode` in agent/config.yaml, so switching to live
+mode is a config change, not a code change.
+"""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
 from typing import Any, Protocol
 
 
+class MarketplaceUnavailable(RuntimeError):
+    """Raised when the marketplace (or its MCP server) cannot be reached."""
+
+
+class RateLimited(MarketplaceUnavailable):
+    """Raised when our own per-user limiter refuses a call to stay under platform limits."""
+
+
 class MarketplacePort(Protocol):
-    async def search_jobs(self, query: str) -> list[dict[str, Any]]: ...
-    async def get_job(self, job_id: str) -> dict[str, Any]: ...
-    async def get_client_history(self, client_id: str) -> dict[str, Any]: ...
-    async def get_connects_balance(self) -> dict[str, Any]: ...
-    async def create_proposal_draft(self, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]: ...
+    name: str
+
+    def health(self) -> dict[str, Any]: ...
+    def search_jobs(self, query: str = "", limit: int = 20, *, user_id: str = "demo") -> list[dict[str, Any]]: ...
+    def get_job(self, job_id: str, *, user_id: str = "demo") -> dict[str, Any]: ...
+    def get_client_history(self, client_id: str, *, user_id: str = "demo") -> dict[str, Any]: ...
+    def get_connects_balance(self, *, user_id: str = "demo") -> dict[str, Any]: ...
+    def list_messages(self, *, user_id: str = "demo") -> list[dict[str, Any]]: ...
+    def list_proposals(self, *, user_id: str = "demo") -> list[dict[str, Any]]: ...
+    def create_proposal_draft(self, payload: dict[str, Any], idempotency_key: str, *,
+                              dry_run: bool = True, user_id: str = "demo",
+                              trace_id: str | None = None) -> dict[str, Any]: ...
+    def submit_proposal(self, payload: dict[str, Any], idempotency_key: str, *,
+                        dry_run: bool = False, user_id: str = "demo",
+                        trace_id: str | None = None) -> dict[str, Any]: ...
+    def send_message(self, payload: dict[str, Any], idempotency_key: str, *,
+                     dry_run: bool = False, user_id: str = "demo",
+                     trace_id: str | None = None) -> dict[str, Any]: ...
 
 
-class GigSimMarketplaceAdapter:
-    """Sample marketplace adapter for the student starter kit."""
+@lru_cache(maxsize=1)
+def get_marketplace() -> MarketplacePort:
+    from agent.settings import section
 
-    def __init__(self, data_dir: str | Path | None = None):
-        base = Path(data_dir) if data_dir is not None else Path(__file__).resolve().parent.parent / "data" / "sample"
-        self.jobs_path = base / "jobs.json"
-        self.history_path = base / "client_history.json"
-        self._jobs = self._load_json(self.jobs_path)
-        self._history = {row.get("client_id"): row for row in self._load_json(self.history_path)}
+    mode = os.getenv("MARKETPLACE_MODE") or section("marketplace").get("mode", "gigsim")
+    if mode == "upwork_live":
+        from mcp_servers.marketplace.adapters.upwork_live import UpworkLiveAdapter
 
-    @staticmethod
-    def _load_json(path: Path) -> list[dict[str, Any]]:
-        if not path.exists():
-            return []
-        with path.open("r", encoding="utf-8") as fh:
-            payload = json.load(fh)
-        return payload if isinstance(payload, list) else [payload]
+        return UpworkLiveAdapter()
+    from mcp_servers.marketplace.adapters.gigsim import GigSimMarketplaceAdapter
 
-    async def search_jobs(self, query: str) -> list[dict[str, Any]]:
-        q = (query or "").lower().strip()
-        if not q:
-            return self._jobs
-        return [job for job in self._jobs if q in json.dumps(job, ensure_ascii=False).lower()]
+    return GigSimMarketplaceAdapter()
 
-    async def get_job(self, job_id: str) -> dict[str, Any]:
-        for job in self._jobs:
-            if str(job.get("job_id")) == str(job_id):
-                return job
-        raise KeyError(f"Unknown job_id: {job_id}")
 
-    async def get_client_history(self, client_id: str) -> dict[str, Any]:
-        if client_id in self._history:
-            return self._history[client_id]
-        return {"client_id": client_id, "completed_projects": 0, "average_rating": 0.0, "payment_verified": False, "notes": "No history found."}
+def reset_marketplace() -> None:
+    get_marketplace.cache_clear()
 
-    async def get_connects_balance(self) -> dict[str, Any]:
-        return {"balance": 100, "currency": "connects", "source": "gigsim-sample"}
 
-    async def create_proposal_draft(self, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
-        return {
-            "status": "draft_created",
-            "idempotency_key": idempotency_key,
-            "proposal": {
-                "job_id": payload.get("job_id"),
-                "cover_letter": payload.get("cover_letter") or "Proposed based on the project requirements.",
-                "screening_answers": payload.get("screening_answers") or [],
-                "evidence_ids": payload.get("evidence_ids") or [],
-            },
-        }
+# Backwards-compatible import path used by older code and tests.
+def __getattr__(name: str) -> Any:
+    if name == "GigSimMarketplaceAdapter":
+        from mcp_servers.marketplace.adapters.gigsim import GigSimMarketplaceAdapter
 
+        return GigSimMarketplaceAdapter
+    raise AttributeError(name)

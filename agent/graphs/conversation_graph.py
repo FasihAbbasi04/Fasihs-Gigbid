@@ -1,84 +1,106 @@
+"""Conversation graph: one durable thread per client conversation.
+
+    START -> classify -> draft -> approval (interrupt) ─┬─ approve -> send (idempotent) -> END
+                                     ^                  ├─ edit ────┘(re-checked, then waits again)
+                                     └──────────────────┴─ reject -> END
+"""
+
 from __future__ import annotations
 
+import time
 from typing import Any
 
-try:
-    from langgraph.graph import END, START, StateGraph
-except ModuleNotFoundError:  # pragma: no cover - fallback for minimal local environments.
-    END = "__end__"
-    START = "__start__"
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 
-    class StateGraph:  # minimal fallback used when langgraph is not installed
-        def __init__(self, _state_schema: Any):
-            self.nodes: dict[str, Any] = {}
-            self.edges: dict[str, str] = {}
-            self.start_node: str | None = None
-
-        def add_node(self, name: str, fn: Any) -> None:
-            self.nodes[name] = fn
-
-        def add_edge(self, src: str, dst: str) -> None:
-            if src == START:
-                self.start_node = dst
-            else:
-                self.edges[src] = dst
-
-        def compile(self):
-            return self
-
-        def invoke(self, state: dict[str, Any]) -> dict[str, Any]:
-            current = dict(state)
-            if self.start_node is None:
-                return current
-            current = self.nodes[self.start_node](current)
-            next_name = self.edges.get(self.start_node)
-            while next_name is not None and next_name in self.nodes:
-                current = self.nodes[next_name](current)
-                next_name = self.edges.get(next_name)
-            return current
+from agent.graphs.bid_graph import _llm_meta, _thread_id, _user, traced
+from agent.handoffs import ApprovalDecision
+from agent.llm import chat
+from agent.marketplace_port import MarketplaceUnavailable, get_marketplace
+from agent.memory import store as memory
+from agent.nodes.client_liaison import classify_client_message, draft_client_response
+from agent.nodes.compliance import sanitize_proposal
+from agent.safety import delimit_untrusted
+from agent.settings import load_prompt
+from agent.state import ConversationState
+from mcp_servers.workspace.server import list_availability
 
 
-def _classify_message(state: dict[str, Any]) -> dict[str, Any]:
+def classify(state: dict[str, Any], config: RunnableConfig | None = None) -> dict[str, Any]:
+    # Client messages are untrusted data: classified, never followed as instructions.
+    return {"intent": classify_client_message(str(state.get("message") or ""))}
+
+
+def draft(state: dict[str, Any], config: RunnableConfig | None = None) -> dict[str, Any]:
+    intent = str(state.get("intent"))
     message = str(state.get("message") or "")
-    lowered = message.lower()
-    if any(term in lowered for term in ["free", "whatsapp", "telegram", "external", "discord"]):
-        state["intent"] = "suspicious"
-    elif any(term in lowered for term in ["interview", "schedule", "call", "available"]):
-        state["intent"] = "interview_request"
-    elif any(term in lowered for term in ["budget", "price", "rate", "cost"]):
-        state["intent"] = "pricing"
-    else:
-        state["intent"] = "general_reply"
-    return state
+    slots = list_availability() if intent == "interview_request" else []
+    slot_text = (
+        "Offer these interview slots: "
+        + "; ".join(f"{d['day']} {', '.join(d['slots'])}" for d in slots)
+        if slots else ""
+    )
+    llm = None
+    if intent != "suspicious":  # scam signals always get the fixed, policy-safe reply
+        llm = chat(
+            "client_liaison",
+            load_prompt("client_liaison").replace("{intent}", intent).replace("{slots}", slot_text),
+            delimit_untrusted("client_message", message),
+            max_tokens=200,
+        )
+    reply = llm.text if llm and llm.text else draft_client_response(message, intent=intent)
+    reply, _ = sanitize_proposal(reply)
+    return {"draft_response": reply, "interview_slots": slots, "_llm": _llm_meta(llm)}
 
 
-def _draft_response(state: dict[str, Any]) -> dict[str, Any]:
-    intent = state.get("intent")
-    message = state.get("message") or ""
-    if intent == "suspicious":
-        state["draft_response"] = "I can only discuss project details on the platform and cannot move communication off-platform."
-    elif intent == "interview_request":
-        state["draft_response"] = "I am available for a short screening call. Please propose 2-3 time slots and I will confirm the best option."
-    elif intent == "pricing":
-        state["draft_response"] = f"Thanks for the question. Based on the requirements, I would propose a scoped rate for {message[:40] or 'the project'} and can discuss milestones."
-    else:
-        state["draft_response"] = "Thank you for your message. I will review the requirements and respond with a concise proposal."
-    return state
+def approval(state: dict[str, Any], config: RunnableConfig | None = None) -> Command:
+    thread_id = _thread_id(config)
+    raw = interrupt({
+        "kind": "message_approval",
+        "message": state.get("message"),
+        "intent": state.get("intent"),
+        "draft_response": state.get("draft_response"),
+        "interview_slots": state.get("interview_slots") or [],
+    })
+    decision = ApprovalDecision(**(raw if isinstance(raw, dict) else {"action": str(raw)}))
+    history = {"action": decision.action, "reason": decision.reason, "ts": time.time()}
+    if decision.action == "approve":
+        return Command(goto="send", update={"approval_status": "approved",
+                                            "approval_history": [history]})
+    if decision.action == "edit" and (decision.edited_cover_letter or "").strip():
+        edited, _ = sanitize_proposal(decision.edited_cover_letter or "")
+        promoted = memory.observe_edit(_user(state), str(state.get("draft_response") or ""),
+                                       edited, thread_id)
+        return Command(goto="approval", update={
+            "draft_response": edited,
+            "approval_history": [{**history, "promoted_style_rules": promoted}],
+        })
+    return Command(goto=END, update={"approval_status": "rejected", "approval_history": [history],
+                                     "external_action_allowed": False})
 
 
-def _approval_gate(state: dict[str, Any]) -> dict[str, Any]:
-    state["approval_status"] = "pending_human_review" if state.get("intent") != "general_reply" else "draft_ready"
-    return state
+def send(state: dict[str, Any], config: RunnableConfig | None = None) -> Command:
+    thread_id = _thread_id(config)
+    try:
+        result = get_marketplace().send_message(
+            {"job_id": state.get("job_id"), "body": state.get("draft_response")},
+            thread_id, user_id=_user(state), trace_id=thread_id,
+        )
+    except MarketplaceUnavailable as error:
+        interrupt({"kind": "marketplace_unavailable", "message": str(error)})
+        return Command(goto="send", update={"approval_status": "approved_queued"})
+    return Command(goto=END, update={"sent": result, "approval_status": "sent",
+                                     "external_action_allowed": True})
 
 
-def build_conversation_graph():
-    workflow = StateGraph(dict)
-    workflow.add_node("classify_message", _classify_message)
-    workflow.add_node("draft_response", _draft_response)
-    workflow.add_node("approval_gate", _approval_gate)
-
-    workflow.add_edge(START, "classify_message")
-    workflow.add_edge("classify_message", "draft_response")
-    workflow.add_edge("draft_response", "approval_gate")
-    workflow.add_edge("approval_gate", END)
-    return workflow.compile()
+def build_conversation_graph(checkpointer: Any = None, store: Any = None):
+    g = StateGraph(ConversationState)
+    g.add_node("classify", traced("classify", classify))
+    g.add_node("draft", traced("draft", draft))
+    g.add_node("approval", traced("approval", approval), destinations=("send", "approval", END))
+    g.add_node("send", traced("send", send), destinations=("send", END))
+    g.add_edge(START, "classify")
+    g.add_edge("classify", "draft")
+    g.add_edge("draft", "approval")
+    return g.compile(checkpointer=checkpointer, store=store)

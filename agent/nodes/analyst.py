@@ -17,6 +17,25 @@ def _as_list(value: Any) -> list[str]:
     return [str(value).strip()]
 
 
+_CATEGORIES = {
+    "machine_learning": ["classification", "scikit", "machine learning", "model", "ml", "nlp"],
+    "data_analysis": ["pandas", "dashboard", "sql", "analysis", "analytics", "excel", "data cleaning"],
+    "web_development": ["react", "django", "fastapi", "frontend", "backend", "api", "next.js"],
+}
+
+
+def infer_category(job: dict[str, Any], skills: list[str]) -> str:
+    if job.get("category"):
+        return str(job["category"])
+    text = " ".join([str(job.get("title") or ""), " ".join(skills)]).lower()
+    scores = {
+        name: sum(1 for keyword in keywords if keyword in text)
+        for name, keywords in _CATEGORIES.items()
+    }
+    best = max(scores, key=lambda name: scores[name])
+    return best if scores[best] else "general"
+
+
 def extract_job_spec(job: dict[str, Any] | JobSpec) -> JobSpec:
     if isinstance(job, JobSpec):
         return job
@@ -60,6 +79,8 @@ def extract_job_spec(job: dict[str, Any] | JobSpec) -> JobSpec:
         client_id=job.get("client_id"),
         warning_signals=_as_list(job.get("warning_signals") or []),
         screening_questions=_as_list(job.get("screening_questions") or []),
+        connects_cost=int(job.get("connects_cost") or 0),
+        category=infer_category(job, required_skills),
         raw=job,
     )
 

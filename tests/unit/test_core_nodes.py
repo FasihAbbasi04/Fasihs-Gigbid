@@ -1,5 +1,3 @@
-import asyncio
-
 from agent.graphs.bid_graph import build_bid_graph
 from agent.marketplace_port import GigSimMarketplaceAdapter
 from agent.nodes.analyst import extract_job_spec
@@ -8,7 +6,6 @@ from agent.nodes.fit_matcher import match_fit
 from agent.nodes.pricing import estimate_price
 from agent.nodes.risk_assessor import assess_risk
 from agent.nodes.writer import draft_proposal
-from mcp_servers.marketplace.server import GigSimMarketplaceTools
 from mcp_servers.portfolio.server import get_case_study, list_skills, search_evidence
 from rag.verify import verify_claims
 
@@ -90,7 +87,7 @@ def test_verify_claims_does_not_infer_support_for_quantified_claim():
 
 
 def test_proposal_does_not_answer_screening_questions_for_the_freelancer():
-    proposal = draft_proposal(
+    proposal, _ = draft_proposal(
         {"job_id": "job-1", "title": "Analysis", "screening_questions": ["How many years of experience?"]},
         {"skills": ["Python"]},
     )
@@ -101,7 +98,11 @@ def test_proposal_does_not_answer_screening_questions_for_the_freelancer():
 
 
 def test_clean_bid_run_still_requires_explicit_human_approval():
-    result = build_bid_graph().invoke(
+    from agent.graphs.bid_graph import graph_config, thread_snapshot
+    from agent.persistence import checkpointer
+
+    graph = build_bid_graph(checkpointer=checkpointer())
+    graph.invoke(
         {
             "job": {
                 "job_id": "job-1",
@@ -111,11 +112,13 @@ def test_clean_bid_run_still_requires_explicit_human_approval():
             },
             "freelancer_profile": {"skills": ["Python"]},
             "evidence": [{"id": "e1", "title": "Python analysis", "tags": ["Python"]}],
-        }
+        },
+        graph_config("clean"),
     )
-    assert result["approval_status"] == "pending_human_review"
-    assert result["external_action_allowed"] is False
-    assert result["compliance_verdict"]["requires_human_review"] is True
+    snap = thread_snapshot(graph, "clean")
+    assert snap["interrupt"]["kind"] == "proposal_approval"
+    assert snap["values"].get("external_action_allowed") is not True
+    assert snap["values"]["compliance_verdict"]["requires_human_review"] is True
 
 
 def test_compliance_blocks_known_high_risk_signals():
@@ -131,9 +134,9 @@ def test_compliance_blocks_known_high_risk_signals():
 
 def test_marketplace_adapter_search_and_history():
     adapter = GigSimMarketplaceAdapter()
-    jobs = asyncio.run(adapter.search_jobs("customer churn"))
+    jobs = adapter.search_jobs("customer churn")
     assert jobs
-    history = asyncio.run(adapter.get_client_history("sample-client-001"))
+    history = adapter.get_client_history("sample-client-001")
     assert history["payment_verified"] is True
 
 
@@ -145,8 +148,10 @@ def test_portfolio_tools_search_and_skills():
     assert item is not None
 
 
-def test_mcp_marketplace_tools_preview_proposal():
-    tools = GigSimMarketplaceTools()
-    preview = tools.create_proposal_draft({"job_id": "sample-job-001", "cover_letter": "hello"}, "abc-123", dry_run=True)
+def test_marketplace_dry_run_previews_without_spending():
+    adapter = GigSimMarketplaceAdapter()
+    preview = adapter.create_proposal_draft({"job_id": "sample-job-001", "cover_letter": "hello"},
+                                            "abc-123", dry_run=True)
     assert preview["dry_run"] is True
-    assert preview["proposal"]["job_id"] == "sample-job-001"
+    assert preview["would_send"]["job_id"] == "sample-job-001"
+    assert adapter.list_proposals() == []

@@ -1,68 +1,89 @@
 from __future__ import annotations
 
+import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
 
-from agent.graphs.bid_graph import build_bid_graph
-from agent.handoffs import JobSpec
-from agent.nodes.analyst import extract_job_spec
-from agent.nodes.fit_matcher import match_fit
-from agent.nodes.pricing import estimate_price
-from agent.nodes.risk_assessor import assess_risk
+load_dotenv()
 
-app = FastAPI(title="GigBid Student API", version="0.1.0")
+from agent.llm import active_profile, llm_enabled
+from agent.marketplace_port import get_marketplace
+from apps.api.auth.service import ensure_reviewer
+from apps.api.routers import (
+    admin,
+    analytics,
+    approvals,
+    auth,
+    jobs,
+    messages,
+    pipeline,
+    runs,
+    settings,
+)
+from apps.api.services import load_sample
+from apps.api.streaming import router as streaming_router
 
-
-class JobRequest(BaseModel):
-    job: dict[str, Any]
-    freelancer_profile: dict[str, Any] | None = None
-    evidence: list[dict[str, Any]] | None = None
-    client_history: dict[str, Any] = Field(default_factory=dict)
-
-
-def _validate_job(job: dict[str, Any]) -> JobSpec:
-    try:
-        return extract_job_spec(job)
-    except (TypeError, ValueError) as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+logging.basicConfig(level=logging.INFO)
 
 
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "gigbid-api"}
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    ensure_reviewer()
+    yield
 
 
-@app.post("/jobs/analyze")
-async def analyze_job(payload: JobRequest) -> dict[str, Any]:
-    job = payload.job
-    job_spec = _validate_job(job)
-    risk = assess_risk(job, payload.client_history)
-    fit = match_fit(job_spec, payload.freelancer_profile, payload.evidence)
-    price = estimate_price(job_spec, risk, fit)
+# The JSON API lives under /api (its own OpenAPI schema at /api/openapi.json and docs at
+# /api/docs) so browser routes like /runs or /jobs/:id always load the web app on refresh.
+api = FastAPI(title="GigBid API", version="0.2.0")
+for module in (auth, jobs, runs, approvals, messages, pipeline, analytics, settings, admin):
+    api.include_router(module.router)
+api.include_router(streaming_router)
+
+
+@api.get("/health", tags=["meta"])
+def health() -> dict[str, Any]:
     return {
-        "job_spec": job_spec.model_dump(),
-        "risk_report": risk.model_dump(),
-        "fit_report": fit.model_dump(),
-        "price_quote": price,
+        "status": "ok",
+        "service": "gigbid-api",
+        "marketplace": get_marketplace().health(),
+        "llm": {"enabled": llm_enabled(), "profile_base_url": active_profile().get("base_url")},
     }
 
 
-@app.post("/runs/bid")
-async def run_bid(payload: JobRequest) -> dict[str, Any]:
-    _validate_job(payload.job)
-    graph = build_bid_graph()
-    result = graph.invoke({
-        "job": payload.job,
-        "freelancer_profile": payload.freelancer_profile or {},
-        "evidence": payload.evidence or [],
-        "client_history": payload.client_history or payload.job.get("client_history", {}),
-    })
-    return result
+@api.get("/samples", tags=["meta"])
+def samples() -> dict[str, Any]:
+    """Synthetic sample records (no auth: contains no user data)."""
+    return {
+        "jobs": load_sample("jobs.json"),
+        "freelancers": load_sample("freelancers.json"),
+        "portfolio": load_sample("portfolio_items.json"),
+        "client_history": load_sample("client_history.json"),
+    }
 
 
+app = FastAPI(title="GigBid", version="0.2.0", lifespan=lifespan, docs_url=None, redoc_url=None,
+              openapi_url=None)
+app.mount("/api", api)
+app.add_api_route("/health", health, methods=["GET"], include_in_schema=False)
+
+
+# Serve the built React app (apps/web/dist) when present, else the legacy single page.
 WEB_DIR = Path(__file__).resolve().parents[1] / "web"
-app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+DIST = WEB_DIR / "dist"
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        candidate = DIST / path
+        if path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(DIST / "index.html")
+else:
+    app.mount("/", StaticFiles(directory=WEB_DIR / "legacy", html=True), name="web")

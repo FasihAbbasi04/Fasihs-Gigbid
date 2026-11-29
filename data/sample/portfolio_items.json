@@ -12,6 +12,42 @@
       "model evaluation"
     ],
     "outcome": "coursework demonstration",
-    "source": "synthetic sample; replace with verified portfolio evidence"
+    "source": "synthetic sample; replace with verified portfolio evidence",
+    "date": "2026-03-14",
+    "project": "Customer churn classification coursework",
+    "client_industry": "telecom"
+  },
+  {
+    "evidence_id": "evidence-002",
+    "freelancer_id": "sample-ai-engineer",
+    "type": "case_study",
+    "title": "Retail sales exploratory analysis notebook (synthetic example)",
+    "summary": "Cleaned a public retail sales CSV with Python and pandas, summarised regional trends and documented data-quality issues in a notebook.",
+    "skills": [
+      "Python",
+      "pandas"
+    ],
+    "outcome": "coursework demonstration",
+    "source": "synthetic sample; replace with verified portfolio evidence",
+    "date": "2026-06-02",
+    "project": "Retail sales exploratory analysis notebook",
+    "client_industry": "retail"
+  },
+  {
+    "evidence_id": "proposal-001",
+    "freelancer_id": "sample-ai-engineer",
+    "type": "proposal",
+    "title": "Past proposal: churn model for a subscription app (synthetic example)",
+    "summary": "Proposed a logistic regression baseline with precision/recall reporting and a short model card. Client replied and invited an interview.",
+    "skills": [
+      "Python",
+      "scikit-learn",
+      "classification"
+    ],
+    "outcome": "replied",
+    "source": "synthetic sample",
+    "date": "2026-07-20",
+    "project": "Churn proposal",
+    "client_industry": "software"
   }
 ]

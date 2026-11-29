@@ -10,5 +10,7 @@ node_modules/
 dist/
 build/
 data/processed/
-evals/results/*
-!evals/results/.gitkeep
+# evaluation results are committed: every number in the report cites one
+*.egg-info/
+test-results/
+playwright-report/

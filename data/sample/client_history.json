@@ -5,5 +5,15 @@
     "average_rating": 4.8,
     "payment_verified": true,
     "notes": "Synthetic example only. Do not treat these fields as proof of a real client's trustworthiness."
+  },
+  {
+    "client_id": "sample-client-002",
+    "completed_projects": 0,
+    "average_rating": 0.0,
+    "payment_verified": false,
+    "risk_flags": [
+      "payment_unverified"
+    ],
+    "notes": "Synthetic example only. Do not treat these fields as proof of a real client's trustworthiness."
   }
 ]

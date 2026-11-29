@@ -1,20 +1,56 @@
 marketplace:
+  # gigsim = local GigSim adapter (sample data); upwork_live = official Upwork MCP server
   mode: gigsim
   max_requests_per_minute: 20
+  starting_connects: 120
 
 models:
+  # Which profile is active. Override with MODEL_PROFILE in .env.
   profile: open
-  nodes:
-    scout: qwen3-4b
-    analyst: qwen3-4b
-    risk_assessor: qwen3-4b
-    fit_matcher: qwen3-4b
-    pricing: qwen3-4b
-    writer: configure-your-model
-    critic: configure-your-model
-    client_liaison: configure-your-model
+  # LLM calls are optional: when no endpoint/key is configured, every node uses its
+  # deterministic rule-based fallback so the app still runs end to end offline.
+  profiles:
+    open:
+      # Any OpenAI-compatible endpoint serving open-weight models
+      # (Groq, OpenRouter, Together, Ollama at http://localhost:11434/v1, vLLM).
+      base_url: https://api.groq.com/openai/v1
+      nodes:
+        risk_assessor: llama-3.1-8b-instant
+        client_liaison: openai/gpt-oss-20b
+        writer: openai/gpt-oss-20b
+        critic: openai/gpt-oss-20b
+      fallback_model: llama-3.1-8b-instant
+      # USD per 1M tokens (input, output) for cost reporting; 0 for local models.
+      prices: {llama-3.1-8b-instant: [0.05, 0.08], openai/gpt-oss-20b: [0.075, 0.30]}
+    local:
+      base_url: http://localhost:11434/v1
+      nodes:
+        risk_assessor: qwen3:4b
+        client_liaison: qwen3:4b
+        writer: qwen3:8b
+        critic: qwen3:8b
+      fallback_model: qwen3:4b
+      prices: {}
+    paid:
+      base_url: https://api.openai.com/v1
+      nodes:
+        risk_assessor: gpt-4.1-mini
+        client_liaison: gpt-4.1-mini
+        writer: gpt-4.1
+        critic: gpt-4.1-mini
+      fallback_model: gpt-4.1-mini
+      prices: {gpt-4.1-mini: [0.40, 1.60], gpt-4.1: [2.00, 8.00]}
   embeddings: nomic-embed-text
   reranker: bge-reranker-v2-m3
+  timeout_seconds: 30
+  max_retries: 2
+
+retrieval:
+  # Shipped variant, chosen by measurement: see evals/results/rag_eval.json and docs/RESULTS.md.
+  # V8_corrective ties V3 on Recall@5/MRR/nDCG and is the only variant that returns no evidence
+  # for out-of-scope jobs, so it ships. Change this one line to try another variant.
+  variant: V8_corrective
+  k: 5
 
 budgets:
   max_graph_steps: 30
@@ -23,4 +59,43 @@ budgets:
 
 thresholds:
   minimum_fit_score: 0.60
+  watch_fit_score: 0.45
   maximum_risk_score: 0.70
+  # Connects are worth spending only when expected value clears this ratio of price to cost
+  minimum_usd_per_connect: 10
+
+proposal:
+  min_words: 25
+  max_words: 220
+  banned_phrases: ["guarantee", "100% satisfaction", "whatsapp", "telegram", "pay me directly"]
+
+memory:
+  # A style edit must be seen this many times before it is promoted to long-term memory.
+  style_promotion_threshold: 2
+  # Outcome memory only accepts outcomes confirmed by the user or the marketplace.
+  outcome_sources: [user, marketplace]
+
+autonomy:
+  # auto_skip lets GigBid skip low-fit jobs without asking. Sending is never automatic.
+  auto_skip_low_fit: true
+
+compliance:
+  # Risk flags that block approval outright. Other flags are shown as warnings.
+  blocking_flags: [unpaid_work, off_platform_contact, payment_issues, zero_budget]
+
+risk:
+  # Signals detected in the job title/description (regexes, case-insensitive) and their weights.
+  # Job text is untrusted: these patterns classify it, nothing in it is ever followed.
+  patterns:
+    unpaid_work: ['\bunpaid\b', 'for free', 'free (?:test|trial|sample|task)', 'no budget', '\bexposure\b']
+    off_platform_contact: ['whatsapp', 'telegram', 'signal app', 'skype', 'outside (?:the|this) platform', 'off[- ]platform', 'external messaging', 'contact me (?:on|at|via)']
+    payment_issues: ['gift ?cards?', 'crypto', 'western union', 'pay(?:ment)? only after', 'paid by gift']
+  weights:
+    unpaid_work: 0.35
+    off_platform_contact: 0.25
+    payment_issues: 0.15
+    prompt_injection: 0.20
+    zero_budget: 0.15
+    unknown_signal: 0.10
+    client_history_flags: 0.10
+  base_score: 0.18

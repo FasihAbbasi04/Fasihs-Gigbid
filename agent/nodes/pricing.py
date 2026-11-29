@@ -3,7 +3,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from agent.handoffs import FitReport, JobSpec, RiskReport
+from agent.handoffs import FitReport, JobSpec, PriceQuote, RiskReport
+from agent.settings import threshold
 
 
 def estimate_price(job_spec: JobSpec | dict[str, Any], risk_report: RiskReport | None = None,
@@ -27,7 +28,7 @@ def estimate_price(job_spec: JobSpec | dict[str, Any], risk_report: RiskReport |
         title = job_spec.title
         budget_min = job_spec.budget_min
         budget_max = job_spec.budget_max
-        connects_cost = 0
+        connects_cost = job_spec.connects_cost
 
     if isinstance(risk_report, dict):
         risk_score = float(risk_report.get("score", 0.0) or 0.0)
@@ -55,19 +56,30 @@ def estimate_price(job_spec: JobSpec | dict[str, Any], risk_report: RiskReport |
     recommended *= max(0.55, 1.0 - risk_score * 0.45)
     recommended = round(max(0.0, recommended), 2)
 
-    return {
-        "job_id": job_id,
-        "title": title,
-        "recommended_price": recommended,
-        "currency": "USD",
-        "budget_min": budget_min,
-        "budget_max": budget_max,
-        "connects_cost": connects_cost,
-        "rationale": (
-            "Pricing reflects fit, risk, and the client's stated budget range while preserving a buffer "
-            "for higher-risk work."
-        ),
-    }
+    connects_cost = int(connects_cost or 0)
+    usd_per_connect = recommended / connects_cost if connects_cost else float("inf")
+    minimum = threshold("minimum_usd_per_connect", 10)
+    worth_it = connects_cost == 0 or usd_per_connect >= minimum
+    rationale = (
+        f"Positioned at {0.35 + 0.65 * fit_score:.0%} of the client's budget range for a fit of "
+        f"{fit_score:.0%}, discounted {min(risk_score * 0.45, 0.45):.0%} for a risk of {risk_score:.0%}."
+    )
+    if connects_cost:
+        rationale += (
+            f" {connects_cost} Connects for a ${recommended:,.0f} bid is "
+            f"${usd_per_connect:,.0f} per Connect "
+            f"({'above' if worth_it else 'below'} the ${minimum:,.0f} minimum)."
+        )
+    return PriceQuote(
+        job_id=job_id,
+        title=title,
+        recommended_price=recommended,
+        budget_min=budget_min,
+        budget_max=budget_max,
+        connects_cost=connects_cost,
+        connects_worth_it=worth_it,
+        rationale=rationale,
+    ).model_dump()
 
 
 def pricing_node(state: dict[str, Any]) -> dict[str, Any]:

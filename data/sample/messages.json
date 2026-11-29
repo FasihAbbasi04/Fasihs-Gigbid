@@ -1,0 +1,20 @@
+[
+  {
+    "message_id": "msg-001",
+    "job_id": "sample-job-001",
+    "client_id": "sample-client-001",
+    "body": "Thanks for the proposal! Could we schedule a short call this week to talk through the churn data?"
+  },
+  {
+    "message_id": "msg-002",
+    "job_id": "sample-job-003",
+    "client_id": "sample-client-003",
+    "body": "What would your rate be if we cut the notebook report? Our budget is a little tight."
+  },
+  {
+    "message_id": "msg-003",
+    "job_id": "sample-job-002",
+    "client_id": "sample-client-002",
+    "body": "Let's continue on WhatsApp, I'll pay you directly outside the platform once the dashboard is done."
+  }
+]
