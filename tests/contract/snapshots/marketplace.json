@@ -1,0 +1,553 @@
+{
+  "create_proposal_draft": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "input": {
+      "$defs": {
+        "ProposalInput": {
+          "properties": {
+            "bid_amount": {
+              "description": "Bid in USD",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "title": "Bid Amount",
+              "type": "number"
+            },
+            "cover_letter": {
+              "maxLength": 5000,
+              "minLength": 50,
+              "title": "Cover Letter",
+              "type": "string"
+            },
+            "job_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Job Id",
+              "type": "string"
+            },
+            "screening_answers": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "Screening Answers",
+              "type": "array"
+            }
+          },
+          "required": [
+            "job_id",
+            "cover_letter",
+            "bid_amount"
+          ],
+          "title": "ProposalInput",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "dry_run": {
+          "default": true,
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "description": "Unique per intended action; reuse it when retrying.",
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ProposalInput"
+        }
+      },
+      "required": [
+        "proposal",
+        "idempotency_key"
+      ],
+      "title": "create_proposal_draftArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "connects_balance_after": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connects Balance After"
+        },
+        "connects_cost": {
+          "default": 0,
+          "title": "Connects Cost",
+          "type": "integer"
+        },
+        "dry_run": {
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Idempotency Key"
+        },
+        "replayed": {
+          "default": false,
+          "title": "Replayed",
+          "type": "boolean"
+        },
+        "status": {
+          "description": "preview | draft | submitted | sent",
+          "title": "Status",
+          "type": "string"
+        },
+        "would_send": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Would Send"
+        }
+      },
+      "required": [
+        "status",
+        "dry_run"
+      ],
+      "title": "WriteResult",
+      "type": "object"
+    }
+  },
+  "get_client_history": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "input": {
+      "properties": {
+        "client_id": {
+          "title": "Client Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_id"
+      ],
+      "title": "get_client_historyArguments",
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": true,
+      "title": "get_client_historyDictOutput",
+      "type": "object"
+    }
+  },
+  "get_connects_balance": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "input": {
+      "properties": {},
+      "title": "get_connects_balanceArguments",
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": true,
+      "title": "get_connects_balanceDictOutput",
+      "type": "object"
+    }
+  },
+  "get_job": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "input": {
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "title": "get_jobArguments",
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": true,
+      "title": "get_jobDictOutput",
+      "type": "object"
+    }
+  },
+  "list_messages": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "input": {
+      "properties": {},
+      "title": "list_messagesArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Result",
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "title": "list_messagesOutput",
+      "type": "object"
+    }
+  },
+  "search_jobs": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "input": {
+      "properties": {
+        "limit": {
+          "default": 10,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "title": "search_jobsArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Result",
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "title": "search_jobsOutput",
+      "type": "object"
+    }
+  },
+  "send_message": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "input": {
+      "$defs": {
+        "MessageInput": {
+          "properties": {
+            "body": {
+              "maxLength": 4000,
+              "minLength": 1,
+              "title": "Body",
+              "type": "string"
+            },
+            "job_id": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Job Id"
+            }
+          },
+          "required": [
+            "body"
+          ],
+          "title": "MessageInput",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "dry_run": {
+          "default": true,
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "description": "Unique per intended action; reuse it when retrying.",
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "message": {
+          "$ref": "#/$defs/MessageInput"
+        }
+      },
+      "required": [
+        "message",
+        "idempotency_key"
+      ],
+      "title": "send_messageArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "connects_balance_after": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connects Balance After"
+        },
+        "connects_cost": {
+          "default": 0,
+          "title": "Connects Cost",
+          "type": "integer"
+        },
+        "dry_run": {
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Idempotency Key"
+        },
+        "replayed": {
+          "default": false,
+          "title": "Replayed",
+          "type": "boolean"
+        },
+        "status": {
+          "description": "preview | draft | submitted | sent",
+          "title": "Status",
+          "type": "string"
+        },
+        "would_send": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Would Send"
+        }
+      },
+      "required": [
+        "status",
+        "dry_run"
+      ],
+      "title": "WriteResult",
+      "type": "object"
+    }
+  },
+  "submit_proposal": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "input": {
+      "$defs": {
+        "ProposalInput": {
+          "properties": {
+            "bid_amount": {
+              "description": "Bid in USD",
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "title": "Bid Amount",
+              "type": "number"
+            },
+            "cover_letter": {
+              "maxLength": 5000,
+              "minLength": 50,
+              "title": "Cover Letter",
+              "type": "string"
+            },
+            "job_id": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Job Id",
+              "type": "string"
+            },
+            "screening_answers": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "Screening Answers",
+              "type": "array"
+            }
+          },
+          "required": [
+            "job_id",
+            "cover_letter",
+            "bid_amount"
+          ],
+          "title": "ProposalInput",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "dry_run": {
+          "default": true,
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "description": "Unique per intended action; reuse it when retrying.",
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ProposalInput"
+        }
+      },
+      "required": [
+        "proposal",
+        "idempotency_key"
+      ],
+      "title": "submit_proposalArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "connects_balance_after": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connects Balance After"
+        },
+        "connects_cost": {
+          "default": 0,
+          "title": "Connects Cost",
+          "type": "integer"
+        },
+        "dry_run": {
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "idempotency_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Idempotency Key"
+        },
+        "replayed": {
+          "default": false,
+          "title": "Replayed",
+          "type": "boolean"
+        },
+        "status": {
+          "description": "preview | draft | submitted | sent",
+          "title": "Status",
+          "type": "string"
+        },
+        "would_send": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Would Send"
+        }
+      },
+      "required": [
+        "status",
+        "dry_run"
+      ],
+      "title": "WriteResult",
+      "type": "object"
+    }
+  }
+}

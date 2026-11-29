@@ -1,0 +1,195 @@
+{
+  "create_email_draft": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "input": {
+      "properties": {
+        "body": {
+          "maxLength": 5000,
+          "title": "Body",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 200,
+          "title": "Subject",
+          "type": "string"
+        },
+        "to": {
+          "default": "client",
+          "maxLength": 200,
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "body"
+      ],
+      "title": "create_email_draftArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "draft_ready",
+          "title": "Status",
+          "type": "string"
+        },
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "to",
+        "subject",
+        "body"
+      ],
+      "title": "EmailDraft",
+      "type": "object"
+    }
+  },
+  "create_interview_hold": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "input": {
+      "properties": {
+        "day": {
+          "pattern": "^(Mon|Tue|Wed|Thu|Fri)$",
+          "title": "Day",
+          "type": "string"
+        },
+        "slot": {
+          "pattern": "^\\d{2}:\\d{2}$",
+          "title": "Slot",
+          "type": "string"
+        },
+        "title": {
+          "default": "Client interview",
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "day",
+        "slot"
+      ],
+      "title": "create_interview_holdArguments",
+      "type": "object"
+    },
+    "output": {
+      "properties": {
+        "day": {
+          "title": "Day",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "slot": {
+          "title": "Slot",
+          "type": "string"
+        },
+        "status": {
+          "default": "tentative_hold",
+          "title": "Status",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "day",
+        "slot",
+        "title"
+      ],
+      "title": "Hold",
+      "type": "object"
+    }
+  },
+  "free_slots": {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "input": {
+      "properties": {
+        "days": {
+          "default": 3,
+          "maximum": 7,
+          "minimum": 1,
+          "title": "Days",
+          "type": "integer"
+        }
+      },
+      "title": "free_slotsArguments",
+      "type": "object"
+    },
+    "output": {
+      "$defs": {
+        "Slot": {
+          "properties": {
+            "day": {
+              "title": "Day",
+              "type": "string"
+            },
+            "slots": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Slots",
+              "type": "array"
+            }
+          },
+          "required": [
+            "day",
+            "slots"
+          ],
+          "title": "Slot",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "result": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "title": "Result",
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "title": "free_slotsOutput",
+      "type": "object"
+    }
+  }
+}
