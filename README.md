@@ -1,16 +1,51 @@
 # GigBid
 
+[![CI](https://github.com/FasihAbbasi04/Fasihs-Gigbid/actions/workflows/ci.yml/badge.svg)](https://github.com/FasihAbbasi04/Fasihs-Gigbid/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-multi--agent-1C3C3C?logo=langchain&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-3_servers-000000)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React + TS](https://img.shields.io/badge/React_+_TypeScript-3178C6?logo=typescript&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-52_passing_%2B_5_E2E-2ea44f)
+
 A multi-agent freelancer copilot. GigBid scouts jobs, flags scams and injected instructions,
 maps every job requirement to real portfolio evidence, suggests a price, and drafts a proposal
 in which every claim is checked against that evidence. **A human approves every proposal and
 message before anything leaves the system.**
 
 Built with LangGraph (two durable graphs with interrupts), three MCP servers (MCP Python SDK),
-FastAPI, and a React + TypeScript web app.
+FastAPI, and a React + TypeScript web app. Developed for the AI-4016 Agentic AI course at
+FAST-NUCES Islamabad.
 
 > Status: runs locally end to end on synthetic data. Not deployed publicly yet; the GigSim
 > simulator from the starter kit is replaced by a local simulator adapter. See
 > [what is not done](#not-done-yet).
+
+![Proposal studio: every sentence is coloured by verification status, with the supporting evidence on hover](docs/images/proposal-studio.png)
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/inbox.png" alt="Job inbox ranked by fit, with risk badges and bid / skip recommendations"/></td>
+    <td width="33%"><img src="docs/images/job-detail.png" alt="Job detail with the requirement-to-evidence matrix and price rationale"/></td>
+    <td width="33%"><img src="docs/images/run-timeline.png" alt="Agent run viewer with the PII-masked execution trace and node timeline"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Job inbox: ranked by fit, risky posts flagged</sub></td>
+    <td align="center"><sub>Requirement → evidence matrix and pricing</sub></td>
+    <td align="center"><sub>Run viewer: parallel branches, trace, checkpoints</sub></td>
+  </tr>
+</table>
+
+## Highlights
+
+- **Human in the loop by construction**: LangGraph `interrupt()` pauses before every submit or
+  send; pending approvals survive page refreshes and API restarts, and submits are idempotent.
+- **Grounded writing**: each proposal sentence is split into claims and checked against
+  portfolio evidence; unsupported claims are removed before the Critic sees the draft.
+- **Untrusted-input safety**: scam, off-platform and prompt-injection detection runs before any
+  effort is spent; Compliance strips contact details, links and guarantees.
+- **Measured, not assumed**: six retrieval variants compared on a dev set, a documented negative
+  result, and a before/after failure analysis for scam detection. Evaluation gates run in CI.
 
 ## Quick start
 
@@ -20,6 +55,14 @@ Windows, one step (creates the venv, builds the UI if needed, checks the port, s
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1          # add -Reset for fresh demo data, -Port 8001 if 8000 is busy
+```
+
+macOS / Linux:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+make install          # Python package + web dependencies
+make dev              # builds the web app and serves everything on http://127.0.0.1:8000
 ```
 
 Manual steps:
@@ -54,6 +97,23 @@ open-weight model (see `agent/config.yaml`).
 ## Architecture
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram and why each agent exists.
+
+```mermaid
+flowchart LR
+    S([START]) --> A[Job Analyst]
+    S --> R[Risk Assessor]
+    S --> F[Fit Matcher]
+    A --> D{decide}
+    R --> D
+    F --> D
+    D -- skip / watch --> X([finalize])
+    D -- bid --> P[Pricing] --> W[Writer] --> V[Claim verification] --> C[Critic]
+    C -- revise, max 2 --> W
+    C --> G[Compliance Guard] --> H{{Human approval<br/>interrupt}}
+    H -- edit --> G
+    H -- reject --> X
+    H -- approve --> M[Submit via marketplace MCP<br/>idempotent]
+```
 
 - **Bid graph**: Job Analyst, Risk Assessor and Fit Matcher run in parallel, then
   decide → price → write → verify claims → Critic (≤ 2 revisions) → Compliance Guard →
