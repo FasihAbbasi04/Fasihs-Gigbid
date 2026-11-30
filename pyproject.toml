@@ -1,7 +1,7 @@
 [project]
-name = "gigbid-student-project"
+name = "gigbid"
 version = "0.1.0"
-description = "Student scaffold for the AI-4016 GigBid assignment"
+description = "Multi-agent freelancer copilot with human-in-the-loop approvals, grounded proposals and MCP tools"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi",

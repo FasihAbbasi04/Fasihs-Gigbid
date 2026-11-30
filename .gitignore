@@ -14,3 +14,4 @@ data/processed/
 *.egg-info/
 test-results/
 playwright-report/
+*.tsbuildinfo
